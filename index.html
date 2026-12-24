@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#062a30">
+<title>Aquarium light</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Aquarium light</h1>
+    <p id="status" role="status">Not connected</p>
+  </div>
+  <button id="connect" class="primary">Connect</button>
+</header>
+
+<p id="notice" class="notice" role="alert" hidden></p>
+
+<main>
+  <section class="tank" aria-label="Preview of the light colour">
+    <svg viewBox="0 0 600 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="water" x2="0" y2="1"><stop stop-color="#5fb7bd"/><stop offset="1" stop-color="#1c6a78"/></linearGradient>
+        <linearGradient id="beam" x2="0" y2="1"><stop class="glow" stop-opacity=".95"/><stop class="glow" offset="1" stop-opacity=".12"/></linearGradient>
+      </defs>
+      <rect width="600" height="380" fill="url(#water)"/>
+      <path d="M0 300C110 255 190 315 300 292S500 262 600 290V380H0Z" fill="#2c7a72"/>
+      <g fill="none" stroke-linecap="round" stroke-width="9">
+        <path stroke="#3f9a4f" d="M60 340C40 260 78 220 56 140M84 340C94 270 66 240 92 170M108 345C100 290 130 260 114 205"/>
+        <path stroke="#6fbf4a" d="M72 345C70 290 44 270 40 215M98 345C112 300 140 290 142 245"/>
+        <path stroke="#c2503f" d="M500 340C480 280 520 250 504 180M526 340C540 290 516 260 540 210M552 345C548 300 574 280 566 236"/>
+        <path stroke="#e07b52" d="M512 345C514 300 488 290 480 246"/>
+      </g>
+      <path d="M205 345C200 290 240 262 278 268C318 240 372 268 380 305C402 312 408 334 404 350Z" fill="#56646a"/>
+      <path d="M278 268C318 240 372 268 380 305C345 290 320 300 296 318C300 296 294 280 278 268Z" fill="#7f9094"/>
+      <path d="M0 338C130 318 250 352 360 338S520 326 600 340V380H0Z" fill="#c8a878"/>
+      <path d="M0 356C150 340 300 372 600 354V380H0Z" fill="#a88557"/>
+      <g fill="#5da83f"><ellipse cx="176" cy="345" rx="42" ry="13"/><ellipse cx="438" cy="346" rx="46" ry="12"/></g>
+      <g fill="#ff8a4c">
+        <path d="M286 170q22-16 44 0q-22 16-44 0l-14-10v20Z"/><path d="M350 200q18-13 36 0q-18 13-36 0l-12-8v16Z"/><path d="M236 208q18-13 36 0q-18 13-36 0l-12-8v16Z"/>
+      </g>
+      <rect id="shade" width="600" height="380" fill="#021317"/>
+      <path id="rays" d="M70 26H530L640 380H-40Z" fill="url(#beam)"/>
+      <rect x="60" y="8" width="480" height="15" rx="4" fill="#c9d3d4"/>
+      <rect class="glow" x="72" y="22" width="456" height="5" rx="2"/>
+    </svg>
+    <p id="preview-note"></p>
+  </section>
+
+  <div class="controls">
+    <section>
+      <div class="row">
+        <h2>Light</h2>
+        <button id="power" aria-pressed="false">Turn on</button>
+      </div>
+      <div id="sliders"></div>
+    </section>
+
+    <section>
+      <h2>Presets</h2>
+      <div id="presets" class="chips"></div>
+      <form id="save-preset" class="inline">
+        <label for="preset-name">Save these levels as</label>
+        <div class="row"><input id="preset-name" maxlength="24" required placeholder="Preset name" autocomplete="off"><button>Save</button></div>
+      </form>
+    </section>
+
+    <section>
+      <h2>Daily schedule</h2>
+      <p class="hint">Stored in the lamp, so it keeps running without your phone.</p>
+      <div id="periods"></div>
+      <button id="add-period">Add another period</button>
+      <p id="schedule-problem" class="problem" role="status"></p>
+      <div class="actions">
+        <button id="save-schedule" class="primary">Save to lamp</button>
+        <button id="run-schedule">Run stored schedule</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="ask">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <form method="dialog" class="actions"><button value="yes" class="primary" id="ask-yes"></button><button value="no">Cancel</button></form>
+</dialog>
+
+<footer>
+  <button id="demo" class="link">Try it with a simulated lamp</button>
+  <button id="other" class="link">My light isn't in the list</button>
+  <p>Unofficial. Not affiliated with Chihiros. Close the My Chihiros app before connecting.</p>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
