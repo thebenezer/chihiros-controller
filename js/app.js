@@ -1,9 +1,10 @@
-import { CHANNELS, MAX_PERIODS, scheduleProblem } from './protocol.js';
+import { MAX_PERIODS, scheduleProblem } from './protocol.js';
 import { Lamp } from './lamp.js';
+import { mix } from './color.js';
+import { el, mixer } from './mixer.js';
 import { BluetoothPort, SimulatedPort, isWrgb2Pro, pickLight } from './ports.js';
 
 const $ = id => document.getElementById(id);
-const HUES = ['#ff5a52', '#4fd16b', '#4d9bff', '#fff3d6'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const BUILT_IN = [
   { name: 'Viewing', levels: [60, 50, 55, 70] },
@@ -11,10 +12,10 @@ const BUILT_IN = [
   { name: 'Sunset', levels: [45, 12, 4, 8] },
   { name: 'Moonlight', levels: [0, 0, 6, 0] },
 ];
-const newPeriod = () => ({ start: 600, end: 1080, ramp: 30, days: Array(7).fill(true), levels: [60, 50, 55, 70] });
+const newPeriod = () => ({ start: 600, end: 1080, ramp: 30, days: Array(7).fill(true), levels: [60, 50, 55, 70], temp: null });
 
 const STORE = 'aquarium-light';
-const state = { levels: [60, 50, 55, 70], on: false, presets: [], periods: [newPeriod()] };
+const state = { levels: [60, 50, 55, 70], temp: null, on: false, presets: [], periods: [newPeriod()] };
 try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)), { on: false }); } catch { /* use defaults */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private browsing */ } };
 
@@ -25,11 +26,6 @@ let mode = null;      // what we last told the lamp to do: 'manual', 'schedule' 
 let busy = false;
 
 // ---------- helpers ----------
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
 function notify(text = '') { $('notice').textContent = text; $('notice').hidden = !text; }
 function ask(title, text, yes) {
   $('ask-title').textContent = title;
@@ -43,35 +39,13 @@ function ask(title, text, yes) {
 const toTime = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fromTime = text => { const [h, m] = text.split(':').map(Number); return text ? h * 60 + m : null; };
 
-function mix([r, g, b, w]) {
-  const rgb = [r + w * .9, g + w * .85, b + w * .75];
-  const top = Math.max(...rgb, 1);
-  return `rgb(${rgb.map(x => Math.round(x / top * 255)).join(' ')})`;
-}
-function slider(name, hue, value, onInput) {
-  const id = `s${++slider.count}`;
-  const input = el('input', { type: 'range', min: 0, max: 100, id });
-  const out = el('output');
-  const show = v => { input.value = v; input.style.setProperty('--fill', `${v}%`); out.textContent = `${v}%`; };
-  input.style.setProperty('--hue', hue);
-  input.addEventListener('input', () => { show(input.value); onInput(Number(input.value)); });
-  show(value);
-  return { show, node: el('div', { className: 'slider' }, el('label', { htmlFor: id, textContent: name }), input, out) };
-}
-slider.count = 0;
-
 // ---------- manual light ----------
-const sliders = CHANNELS.map((name, c) => slider(name, HUES[c], state.levels[c], v => {
-  state.levels[c] = v;
-  state.on = true;
-  sendLevels();
-}));
-$('sliders').append(...sliders.map(s => s.node));
+const lightMixer = mixer(state, () => { state.on = true; sendLevels(); });
+$('mixer').append(lightMixer.node);
 
-function useLevels(levels) {
-  state.levels = [...levels];
-  state.on = true;
-  sliders.forEach((s, c) => s.show(levels[c]));
+function useLevels({ levels, temp = null }) {
+  Object.assign(state, { levels: [...levels], temp, on: true });
+  lightMixer.refresh();
   sendLevels();
 }
 function sendLevels() {
@@ -86,37 +60,48 @@ $('power').onclick = () => {
   if (mode === 'schedule' || !state.on) {
     // From a schedule we don't know the current brightness, so the first tap always turns on.
     state.on = true;
-    if (!state.levels.some(Boolean)) return useLevels(BUILT_IN[0].levels);
+    if (!state.levels.some(Boolean)) return useLevels(BUILT_IN[0]);
   } else state.on = false;
   sendLevels();
 };
 
 // ---------- presets ----------
+const same = (a, b) => a.every((x, i) => x === b[i]);
+
 function renderPresets() {
   $('presets').replaceChildren(...[...BUILT_IN, ...state.presets].map((p, i) => {
-    const chip = el('div', { className: 'chip' }, el('button', { textContent: p.name, onclick: () => useLevels(p.levels) }));
+    const swatch = el('i');
+    swatch.style.setProperty('--swatch', mix(p.levels));
+    const use = el('button', { onclick: () => useLevels(p) }, swatch, p.name);
+    use.levels = p.levels;
+    const chip = el('div', { className: 'preset' }, use);
     if (i >= BUILT_IN.length) {
       const remove = el('button', { className: 'remove', textContent: '×', onclick: async () => {
         if (!await ask(`Delete “${p.name}”?`, 'The light itself does not change.', 'Delete')) return;
         state.presets = state.presets.filter(x => x !== p);
-        save(); renderPresets();
+        save(); renderPresets(); render();
       } });
       remove.setAttribute('aria-label', `Delete ${p.name}`);
       chip.append(remove);
     }
     return chip;
-  }));
+  }), el('button', { id: 'new-preset', textContent: 'Save current', onclick: () => {
+    $('preset-name').value = $('name-problem').textContent = '';
+    $('name-dialog').showModal();
+  } }));
 }
+$('name-cancel').onclick = () => $('name-dialog').close();
 $('save-preset').onsubmit = event => {
   event.preventDefault();
   const name = $('preset-name').value.trim();
+  const matches = p => p.name.toLowerCase() === name.toLowerCase();
   if (!name) return;
-  if (BUILT_IN.some(p => p.name.toLowerCase() === name.toLowerCase())) return notify(`“${name}” is a built-in preset. Pick another name.`);
-  const preset = { name, levels: [...state.levels] };
-  const at = state.presets.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+  if (BUILT_IN.some(matches)) { $('name-problem').textContent = `“${name}” is a built-in preset. Pick another name.`; return; }
+  const preset = { name, levels: [...state.levels], temp: state.temp };
+  const at = state.presets.findIndex(matches);
   if (at < 0) state.presets.push(preset); else state.presets[at] = preset;
-  notify(); $('preset-name').value = '';
-  save(); renderPresets();
+  $('name-dialog').close();
+  save(); renderPresets(); render();
 };
 
 // ---------- schedule ----------
@@ -125,7 +110,7 @@ function drawDay(svg, p) {
   const top = 60 - Math.max(...p.levels) * .54;
   const valid = p.start !== null && p.end !== null && end > p.start && p.ramp * 2 <= end - p.start;
   const points = valid ? `${p.start},60 ${p.start + p.ramp},${top} ${end - p.ramp},${top} ${end},60` : '';
-  svg.innerHTML = '<path d="M360 0V60M720 0V60M1080 0V60" stroke="#2b626a" vector-effect="non-scaling-stroke"/><polygon/>';
+  svg.innerHTML = '<path d="M360 0V60M720 0V60M1080 0V60" stroke="#25292c" vector-effect="non-scaling-stroke"/><polygon/>';
   svg.lastChild.setAttribute('points', points);
   svg.lastChild.setAttribute('fill', mix(p.levels));
 }
@@ -134,7 +119,9 @@ function periodCard(p, i) {
   svg.setAttribute('viewBox', '0 0 1440 60');
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
-  const changed = () => { drawDay(svg, p); save(); render(); };
+  const card = el('div', { className: 'card period' });
+  const draw = () => { drawDay(svg, p); card.style.setProperty('--light', mix(p.levels)); };
+  const changed = () => { draw(); save(); render(); };
   const time = (name, key) => {
     const input = el('input', { type: 'time', id: `${key}-${i}`, value: p[key] === null ? '' : toTime(p[key]) });
     input.oninput = () => { p[key] = fromTime(input.value); changed(); };
@@ -150,19 +137,20 @@ function periodCard(p, i) {
     button.onclick = () => { p.days[d] = !p.days[d]; button.setAttribute('aria-pressed', p.days[d]); changed(); };
     return button;
   }));
-  const levels = CHANNELS.map((name, c) => slider(name, HUES[c], p.levels[c], v => { p.levels[c] = v; changed(); }));
-  const copy = el('button', { textContent: 'Copy levels from Light', onclick: () => {
-    p.levels = [...state.levels];
-    levels.forEach((s, c) => s.show(p.levels[c]));
+  const levels = mixer(p, changed);
+  const copy = el('button', { textContent: 'Use current light', onclick: () => {
+    Object.assign(p, { levels: [...state.levels], temp: state.temp });
+    levels.refresh();
     changed();
   } });
   const head = el('div', { className: 'row' }, el('h3', { textContent: `Period ${i + 1}` }));
   if (state.periods.length > 1) head.append(el('button', { textContent: 'Remove', onclick: () => { state.periods.splice(i, 1); save(); renderPeriods(); } }));
-  drawDay(svg, p);
-  return el('div', { className: 'period' }, head,
+  card.append(head,
     el('div', { className: 'day' }, svg, el('div', { className: 'hours' }, ...['00', '06', '12', '18', '24'].map(h => el('span', { textContent: h })))),
     el('div', { className: 'fields' }, time('On at', 'start'), time('Off at', 'end'), el('label', { textContent: 'Sunrise and sunset' }, ramp)),
-    days, el('div', {}, ...levels.map(s => s.node)), copy);
+    days, levels.node, copy);
+  draw();
+  return card;
 }
 function renderPeriods() {
   $('periods').replaceChildren(...state.periods.map(periodCard));
@@ -220,6 +208,13 @@ $('other').onclick = () => connectBluetooth(true);
 $('demo').onclick = () => work('Connecting…', () => open(new SimulatedPort(), 'Simulated lamp'));
 
 // ---------- screen ----------
+document.querySelectorAll('nav button').forEach(button => {
+  button.onclick = () => {
+    document.body.dataset.tab = button.dataset.tab;
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b === button));
+  };
+});
+
 function render() {
   const online = Boolean(lamp?.connected);
   const problem = scheduleProblem(state.periods);
@@ -231,21 +226,17 @@ function render() {
   $('demo').hidden = $('other').hidden = online;
 
   const lit = state.on && mode !== 'schedule';
-  $('power').textContent = lit ? 'Turn off' : 'Turn on';
   $('power').setAttribute('aria-pressed', lit);
   $('schedule-problem').textContent = problem ?? '';
   $('save-schedule').disabled = busy || !online || Boolean(problem);
   $('run-schedule').disabled = busy || !online;
   $('add-period').hidden = state.periods.length >= MAX_PERIODS || DAYS.every((_, d) => state.periods.some(p => p.days[d]));
 
-  // Preview shows the sliders; the lamp doesn't report its current brightness.
-  const dark = !state.on && mode === 'manual';
-  const levels = dark ? [0, 0, 0, 0] : state.levels;
-  const power = Math.min(1, levels.reduce((a, b) => a + b, 0) / 280) ** .6;
-  document.documentElement.style.setProperty('--light', power ? mix(levels) : '#17343a');
-  $('shade').style.opacity = .82 - power * .8;
-  $('rays').style.opacity = power * .75;
-  $('preview-note').textContent = dark ? 'Light off' : mode === 'manual' ? 'Colour preview' : 'Colour preview, not sent to a lamp';
+  $('light-state').textContent = !online ? 'Connect to control the lamp' : mode === 'schedule' ? 'Following the schedule' : mode !== 'manual' ? 'Move a slider to take control' : lit ? 'On' : 'Off';
+  document.documentElement.style.setProperty('--light', mix(state.levels));
+  for (const button of document.querySelectorAll('.preset button:first-child')) {
+    button.setAttribute('aria-pressed', lit && mode === 'manual' && same(button.levels, state.levels));
+  }
 }
 renderPresets();
 renderPeriods();
