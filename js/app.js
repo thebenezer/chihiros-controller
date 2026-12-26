@@ -10,7 +10,10 @@ const BUILT_IN = [
   { name: 'Viewing', levels: [60, 50, 55, 70] },
   { name: 'Plant growth', levels: [90, 75, 80, 90] },
   { name: 'Sunset', levels: [45, 12, 4, 8] },
-  { name: 'Moonlight', levels: [0, 0, 6, 0] },
+  // Moonlight is meant to be only just visible. ADA look is an estimate of the cool Solar RGB style
+  // (rated 9,000-12,000 K), based on a WRGB II Pro owner's 36/28/42/35 mix rather than a measurement.
+  { name: 'Moonlight', levels: [0, 0, 2, 0] },
+  { name: 'ADA look', levels: [60, 47, 70, 58] },
 ];
 const newPeriod = () => ({ start: 600, end: 1080, ramp: 30, days: Array(7).fill(true), levels: [60, 50, 55, 70], temp: null });
 
