@@ -1,4 +1,5 @@
 import * as P from './protocol.js';
+import { withinPower } from './power.js';
 
 const GAP_MS = 30; // pause the official app leaves between messages
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -27,6 +28,7 @@ export class Lamp {
 
   // Safe to call on every slider movement: only the newest levels are sent.
   setLevels(levels) {
+    if (!withinPower(levels)) return Promise.reject(new Error('Those levels are above the lamp\'s power limit.'));
     this.#wanted = [...levels];
     this.#flushing ??= this.#run(() => this.#flush()).finally(() => { this.#flushing = null; });
     return this.#flushing;
@@ -64,12 +66,22 @@ export class Lamp {
         await this.#send(P.manualMode);
         this.#manual = true;
         this.#sent = [];
+        // The lamp's own manual levels are unknown here, so get every channel to a safe
+        // level before any goes above 100.
+        if (Math.max(...levels) > 100) await this.#write(levels.map(x => Math.min(x, 100)));
       }
-      for (const [channel, level] of levels.entries()) {
-        if (this.#sent[channel] === level) continue;
-        await this.#send(P.setLevel, channel, level);
-        this.#sent[channel] = level;
-      }
+      await this.#write(levels);
+    }
+  }
+
+  // Channels change one at a time. Lowering first keeps every step within the power limit.
+  async #write(levels) {
+    const change = c => levels[c] - (this.#sent[c] ?? 0);
+    const order = levels.map((_, c) => c).sort((a, b) => change(a) - change(b));
+    for (const c of order) {
+      if (this.#sent[c] === levels[c]) continue;
+      await this.#send(P.setLevel, c, levels[c]);
+      this.#sent[c] = levels[c];
     }
   }
 

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as P from '../js/protocol.js';
 import { Lamp } from '../js/lamp.js';
 import { SimulatedPort } from '../js/ports.js';
+import { FULL_POWER_MIXES, withinPower } from '../js/power.js';
 
 // Produced by the community Python library, so these are an independent check.
 const v = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url)));
@@ -25,7 +26,8 @@ test('messages match the reference library byte for byte', () => {
 });
 
 test('out-of-range levels are refused', () => {
-  for (const bad of [-1, 101, 1.5, NaN]) assert.throws(() => P.setLevel([0, 1], 0, bad), RangeError);
+  for (const bad of [-1, 141, 1.5, NaN]) assert.throws(() => P.setLevel([0, 1], 0, bad), RangeError);
+  assert.throws(() => P.addPeriod([0, 1], period({ levels: [101, 0, 0, 0] })), RangeError);
 });
 
 test('schedule validation', () => {
@@ -90,4 +92,18 @@ test('a dropped connection rejects commands, and reconnecting recovers', async (
   await lamp.connect();
   await lamp.setLevels([9, 9, 9, 9]);
   assert.deepEqual(port.levels, [9, 9, 9, 9]);
+});
+
+test('no step between two full-power mixes goes over the limit', async () => {
+  const { port, lamp } = await connected();
+  for (const mix of [...FULL_POWER_MIXES, [140, 0, 0, 0], ...FULL_POWER_MIXES.toReversed()]) {
+    await lamp.setLevels(mix);
+    assert.deepEqual(port.levels, mix);
+  }
+  const now = [0, 0, 0, 0];
+  for (const f of port.frames.filter(f => f[0] === 0x5a && f[5] === 7)) {
+    now[f[6]] = f[7];
+    assert.ok(withinPower(now), `${now}`);
+  }
+  await assert.rejects(lamp.setLevels([140, 140, 140, 140]), /power limit/);
 });

@@ -1,4 +1,5 @@
 import { CHANNELS } from './protocol.js';
+import { MAX_LEVEL, highest, powerUse } from './power.js';
 import { TEMP_MIN, TEMP_MAX, temperatureLevels, intensityOf, scaleTo } from './color.js';
 
 const HUES = ['#ff6b63', '#58d68d', '#5aa2ff', '#f4efe6'];
@@ -20,30 +21,31 @@ function slider({ name, kind, min = 0, max = 100, step = 1, text, onInput }) {
     input.setAttribute('aria-valuetext', words);
     out.textContent = words;
   };
-  input.addEventListener('input', () => { show(Number(input.value)); onInput(Number(input.value)); });
+  input.addEventListener('input', () => onInput(Number(input.value))); // the mixer shows the result, which may be limited
   return { input, show, node: el('div', { className: `slider ${kind}-row` }, el('label', { htmlFor: id, textContent: name }), out, input) };
 }
 
 // Temperature, intensity and per-channel sliders that edit target.levels and target.temp
-// (temp is null once the channels were set some other way).
-export function mixer(target, onChange) {
+// (temp is null once the channels were set some other way). Sliders stop at the power limit.
+export function mixer(target, onChange, max = MAX_LEVEL) {
   const percent = v => `${v}%`;
   let colour = [...target.levels]; // unrounded, so repeated intensity changes don't shift the colour
+  let wanted = intensityOf(target.levels); // what was asked for, which some colours can't reach
 
   const temp = slider({
-    name: 'Temperature', kind: 'temp', min: TEMP_MIN, max: TEMP_MAX, step: 100, text: v => `${v} K`,
+    name: 'Temperature', kind: 'temp', min: TEMP_MIN, max: TEMP_MAX, step: 10, text: v => `${v} K`,
     onInput(kelvin) {
       target.temp = kelvin;
       colour = temperatureLevels(kelvin);
-      apply(intensityOf(target.levels) || 50);
+      apply(wanted || 50);
     },
   });
-  const intensity = slider({ name: 'Intensity', kind: 'intensity', text: percent, onInput: apply });
+  const intensity = slider({ name: 'Intensity', kind: 'intensity', max, text: percent, onInput: apply });
   const channels = CHANNELS.map((name, c) => {
     const s = slider({
-      name, kind: 'channel', text: percent,
+      name, kind: 'channel', max, text: percent,
       onInput(value) {
-        target.levels[c] = value;
+        target.levels[c] = highest(value, x => target.levels.with(c, x));
         target.temp = null;
         refresh();
         onChange();
@@ -53,8 +55,11 @@ export function mixer(target, onChange) {
     return s;
   });
 
+  const meter = el('div', { className: 'meter' }, el('span'));
+
   function apply(value) {
-    target.levels = scaleTo(colour, value);
+    wanted = value;
+    target.levels = scaleTo(colour, highest(value, x => scaleTo(colour, x)));
     show();
     onChange();
   }
@@ -63,15 +68,20 @@ export function mixer(target, onChange) {
     temp.input.classList.toggle('custom', !target.temp);
     intensity.show(intensityOf(target.levels));
     channels.forEach((s, c) => s.show(target.levels[c]));
+    const used = Math.min(100, Math.round(powerUse(target.levels) * 100));
+    meter.style.setProperty('--used', `${used}%`);
+    meter.classList.toggle('full', used >= 99);
+    meter.firstChild.textContent = used >= 99 ? 'At the lamp’s power limit' : `Up to ${used}% of full power`;
   }
   // Call after changing the target from outside. All-zero levels keep the last colour.
   function refresh() {
     if (target.levels.some(Boolean)) colour = [...target.levels];
+    wanted = intensityOf(target.levels);
     show();
   }
   temp.input.value = 6500;
   show();
-  const node = el('div', { className: 'mixer' }, temp.node, intensity.node,
+  const node = el('div', { className: 'mixer' }, temp.node, intensity.node, meter,
     el('details', {}, el('summary', { textContent: 'Fine-tune channels' }), ...channels.map(s => s.node)));
   return { node, refresh };
 }

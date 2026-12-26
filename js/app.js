@@ -1,6 +1,6 @@
 import { MAX_PERIODS, scheduleProblem } from './protocol.js';
 import { Lamp } from './lamp.js';
-import { mix } from './color.js';
+import { mix, scaleTo, intensityOf } from './color.js';
 import { el, mixer } from './mixer.js';
 import { BluetoothPort, SimulatedPort, isWrgb2Pro, pickLight } from './ports.js';
 
@@ -140,9 +140,10 @@ function periodCard(p, i) {
     button.onclick = () => { p.days[d] = !p.days[d]; button.setAttribute('aria-pressed', p.days[d]); changed(); };
     return button;
   }));
-  const levels = mixer(p, changed);
+  // Stored schedules above 100% are untested on the lamp, so periods stop there.
+  const levels = mixer(p, changed, 100);
   const copy = el('button', { textContent: 'Use current light', onclick: () => {
-    Object.assign(p, { levels: [...state.levels], temp: state.temp });
+    Object.assign(p, { levels: scaleTo(state.levels, Math.min(100, intensityOf(state.levels))), temp: state.temp });
     levels.refresh();
     changed();
   } });
