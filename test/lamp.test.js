@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as P from '../js/protocol.js';
 import { Lamp } from '../js/lamp.js';
 import { SimulatedPort } from '../js/ports.js';
-import { FULL_POWER_MIXES, withinPower } from '../js/power.js';
+import { withinPower } from '../js/power.js';
 
 // Produced by the community Python library, so these are an independent check.
 const v = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url)));
@@ -94,9 +94,10 @@ test('a dropped connection rejects commands, and reconnecting recovers', async (
   assert.deepEqual(port.levels, [9, 9, 9, 9]);
 });
 
-test('no step between two full-power mixes goes over the limit', async () => {
+test('no step between two bright mixes goes over the limit', async () => {
+  const bright = [[96, 96, 96, 96], [75, 116, 101, 91], [136, 88, 111, 45]];
   const { port, lamp } = await connected();
-  for (const mix of [...FULL_POWER_MIXES, [140, 0, 0, 0], ...FULL_POWER_MIXES.toReversed()]) {
+  for (const mix of [...bright, [140, 0, 0, 0], ...bright.toReversed()]) {
     await lamp.setLevels(mix);
     assert.deepEqual(port.levels, mix);
   }

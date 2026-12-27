@@ -1,22 +1,21 @@
-// How far the channels can go before the lamp reaches full power.
-//
-// My Chihiros shows full power (74 W on a WRGB II Pro 60) for each of these mixes, and lets a
-// channel go to 140% when the others are low enough. Three mixes can't fix four channel wattages,
-// so what fits them is a range. These are its two extremes: each channel's share of full power at
-// 100%. A mix is allowed only if it stays within full power at both, and so at anything between.
+// Power estimate for a WRGB II Pro 60, fitted to readings from My Chihiros (see test/power.test.js).
+// It is within about 1 W of those readings. Other lengths use a different wattage, but the
+// limit on each mix of percentages should be similar.
 export const MAX_LEVEL = 140;
-export const FULL_POWER_MIXES = [[100, 100, 100, 100], [75, 133, 101, 91], [136, 88, 111, 49]];
-const SHARES = [
-  [0, 0.02168, 0.80894, 0.16938],
-  [0.41865, 0.37377, 0, 0.20757],
-];
+// My Chihiros stops its sliders at 72 W. Its meter tops out at 74 W, which some of its own
+// templates seem to exceed slightly, so 74 W readings only mean "74 or more".
+export const MAX_WATTS = 72;
 
-// Highest possible share of full power, where 1 is the limit.
-export const powerUse = levels =>
-  Math.max(...SHARES.map(share => share.reduce((sum, s, c) => sum + s * levels[c] / 100, 0)));
+const BASE = 4.2;                            // drawn whenever the light is on
+const AT_100 = [19.14, 24.97, 11.55, 14.78]; // extra watts for each channel at 100%
+const CURVE = 1.174;                         // power rises a little faster than the slider
+
+export const watts = levels => levels.some(Boolean)
+  ? levels.reduce((sum, x, c) => sum + AT_100[c] * (x / 100) ** CURVE, BASE)
+  : 0;
 
 export const withinPower = levels =>
-  levels.every(x => x <= MAX_LEVEL) && powerUse(levels) <= 1.0005; // allows for rounding above
+  levels.every(x => x <= MAX_LEVEL) && watts(levels) < MAX_WATTS + .5; // reads as 72 W
 
 // Highest whole level up to `wanted` for which build(level) is a mix the lamp can run.
 export function highest(wanted, build) {

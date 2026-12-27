@@ -31,7 +31,7 @@ Web Bluetooth needs `https` (or `localhost`), so to use a phone, host this folde
 - `js/lamp.js`: sends messages in order and drops outdated slider positions
 - `js/ports.js`: Web Bluetooth connection, and the simulated lamp
 - `js/color.js`: colour temperature and intensity calculations
-- `js/power.js`: the lamp's power limit, worked out from full-power mixes shown in My Chihiros
+- `js/power.js`: power estimate and limit, fitted to readings from My Chihiros on a 60 cm lamp
 - `js/mixer.js`: the group of light sliders, used for both the light and the schedule
 - `js/app.js`: the rest of the interface
 

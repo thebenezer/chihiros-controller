@@ -1,5 +1,5 @@
 import { CHANNELS } from './protocol.js';
-import { MAX_LEVEL, highest, powerUse } from './power.js';
+import { MAX_LEVEL, MAX_WATTS, highest, watts, withinPower } from './power.js';
 import { TEMP_MIN, TEMP_MAX, temperatureLevels, intensityOf, scaleTo } from './color.js';
 
 const HUES = ['#ff6b63', '#58d68d', '#5aa2ff', '#f4efe6'];
@@ -68,19 +68,21 @@ export function mixer(target, onChange, max = MAX_LEVEL) {
     temp.input.classList.toggle('custom', !target.temp);
     intensity.show(intensityOf(target.levels));
     channels.forEach((s, c) => s.show(target.levels[c]));
-    const used = Math.min(100, Math.round(powerUse(target.levels) * 100));
-    meter.style.setProperty('--used', `${used}%`);
-    meter.classList.toggle('full', used >= 99);
-    meter.firstChild.textContent = used >= 99 ? 'At the lamp’s power limit' : `Up to ${used}% of full power`;
+    const now = Math.round(watts(target.levels));
+    meter.style.setProperty('--used', `${now / MAX_WATTS * 100}%`);
+    meter.classList.toggle('full', now >= MAX_WATTS);
+    meter.firstChild.textContent = now >= MAX_WATTS ? `About ${now} W, the limit` : `About ${now} W`;
   }
-  // Call after changing the target from outside. All-zero levels keep the last colour.
+  // Call after changing the target from outside. All-zero levels keep the last colour, and
+  // mixes over the power limit are dimmed to fit.
   function refresh() {
     if (target.levels.some(Boolean)) colour = [...target.levels];
     wanted = intensityOf(target.levels);
+    if (!withinPower(target.levels)) target.levels = scaleTo(colour, highest(wanted, x => scaleTo(colour, x)));
     show();
   }
   temp.input.value = 6500;
-  show();
+  refresh();
   const node = el('div', { className: 'mixer' }, temp.node, intensity.node, meter,
     el('details', {}, el('summary', { textContent: 'Fine-tune channels' }), ...channels.map(s => s.node)));
   return { node, refresh };
