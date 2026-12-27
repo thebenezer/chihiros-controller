@@ -11,19 +11,44 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-function slider({ name, kind, min = 0, max = 100, step = 1, text, onInput }) {
+// A slider with − and + buttons. show(value, limit) also marks how far it can currently go.
+function slider({ name, kind, min = 0, max = 100, step = 1, nudge = step, text, onInput }) {
   const id = `slider-${++count}`;
   const input = el('input', { type: 'range', min, max, step, id, className: kind });
   const out = el('output', { htmlFor: id });
-  const show = (value, words = text(value)) => {
+  let current = min, limit = max;
+  const at = value => `calc(${(value - min) / (max - min)} * (100% - var(--thumb)) + var(--thumb) / 2)`;
+
+  const button = (sign, direction, word) => {
+    const node = el('button', { type: 'button', className: 'nudge', textContent: sign });
+    const stuck = () => direction < 0 ? current <= min : current >= limit;
+    const press = () => { if (!stuck()) onInput(Math.min(limit, Math.max(min, current + direction * nudge))); };
+    let timer, repeated = false;
+    const stop = () => clearTimeout(timer);
+    const repeat = () => { repeated = true; press(); if (!stuck()) timer = setTimeout(repeat, 90); };
+    node.setAttribute('aria-label', `${word} ${name.toLowerCase()}`);
+    node.onpointerdown = event => { if (event.button) return; stop(); repeated = false; timer = setTimeout(repeat, 400); };
+    node.onpointerup = node.onpointerleave = node.onpointercancel = stop;
+    node.oncontextmenu = event => event.preventDefault(); // a long press on a phone
+    node.onclick = event => { if (!repeated || !event.detail) press(); repeated = false; };
+    return { node, update: () => node.setAttribute('aria-disabled', stuck()) };
+  };
+  const less = button('−', -1, 'Decrease'), more = button('+', 1, 'Increase');
+
+  const show = (value, upTo = max, words = text(value)) => {
+    current = value;
+    limit = upTo;
     input.value = value;
-    input.style.setProperty('--at', (value - min) / (max - min));
-    input.classList.toggle('zero', value === 0);
+    input.style.setProperty('--at', at(value));
+    input.style.setProperty('--free', limit >= max ? '100%' : at(limit));
     input.setAttribute('aria-valuetext', words);
     out.textContent = words;
+    less.update();
+    more.update();
   };
   input.addEventListener('input', () => onInput(Number(input.value))); // the mixer shows the result, which may be limited
-  return { input, show, node: el('div', { className: `slider ${kind}-row` }, el('label', { htmlFor: id, textContent: name }), out, input) };
+  return { input, show, node: el('div', { className: 'slider' },
+    el('label', { htmlFor: id, textContent: name }), out, el('div', { className: 'track' }, less.node, input, more.node)) };
 }
 
 // Temperature, intensity and per-channel sliders that edit target.levels and target.temp
@@ -34,7 +59,7 @@ export function mixer(target, onChange) {
   let wanted = intensityOf(target.levels); // what was asked for, which some colours can't reach
 
   const temp = slider({
-    name: 'Temperature', kind: 'temp', min: TEMP_MIN, max: TEMP_MAX, step: 10, text: v => `${v} K`,
+    name: 'Temperature', kind: 'temp', min: TEMP_MIN, max: TEMP_MAX, step: 10, nudge: 50, text: v => `${v} K`,
     onInput(kelvin) {
       target.temp = kelvin;
       colour = temperatureLevels(kelvin);
@@ -65,10 +90,10 @@ export function mixer(target, onChange) {
     onChange();
   }
   function show() {
-    temp.show(target.temp ?? (Number(temp.input.value) || 6500), target.temp ? undefined : 'Custom');
+    temp.show(target.temp ?? (Number(temp.input.value) || 6500), TEMP_MAX, target.temp ? undefined : 'Custom');
     temp.input.classList.toggle('custom', !target.temp);
-    intensity.show(intensityOf(target.levels));
-    channels.forEach((s, c) => s.show(target.levels[c]));
+    intensity.show(intensityOf(target.levels), highest(MAX_LEVEL, x => scaleTo(colour, x)));
+    channels.forEach((s, c) => s.show(target.levels[c], highest(MAX_LEVEL, x => target.levels.with(c, x))));
     const now = Math.round(watts(target.levels));
     meter.style.setProperty('--used', `${now / MAX_WATTS * 100}%`);
     meter.classList.toggle('full', now >= MAX_WATTS);

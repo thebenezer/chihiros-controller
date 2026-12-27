@@ -39,21 +39,21 @@ main > section { display: grid; gap: 16px; align-content: start; }
 #power[aria-pressed=true] { box-shadow: 0 0 36px -6px var(--light); }
 
 .mixer { display: grid; gap: 20px; }
-.slider { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
 .slider label { font-weight: 500; }
 .slider output { font-variant-numeric: tabular-nums; color: var(--soft); }
-.slider input { grid-column: 1 / -1; }
-input[type=range] { --thumb: 44px; --track: 52px; --stop: calc(var(--at) * (100% - var(--thumb)) + var(--thumb) / 2); --paint: linear-gradient(90deg, var(--hue, var(--accent)) var(--stop), var(--raised) var(--stop)); -webkit-appearance: none; appearance: none; display: block; width: 100%; height: var(--track); margin: 0; padding: 0; border-radius: 16px; background: var(--paint); touch-action: pan-y; cursor: pointer; }
-input[type=range]::-webkit-slider-runnable-track { height: var(--track); background: none; }
-input[type=range]::-moz-range-track { height: var(--track); background: none; }
-/* A wide, mostly transparent thumb is easy to grab; only its centre bar is drawn. */
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: var(--track); border: 0; border-radius: 0; background: linear-gradient(#fff, #fff) center / 5px 50% no-repeat; filter: drop-shadow(0 0 2px #0009); }
-input[type=range]::-moz-range-thumb { width: var(--thumb); height: var(--track); border: 0; border-radius: 0; background: linear-gradient(#fff, #fff) center / 5px 50% no-repeat; filter: drop-shadow(0 0 2px #0009); }
+.track { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+.nudge { flex: none; width: 44px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; font-weight: 500; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.nudge[aria-disabled=true] { opacity: .35; cursor: default; }
+/* Three parts: set level, how far it can go now, and what the power limit blocks. */
+input[type=range] { --thumb: 26px; --paint: linear-gradient(90deg, var(--hue, var(--accent)) var(--at), #51595e var(--at) var(--free), #24282b var(--free)); -webkit-appearance: none; appearance: none; flex: 1; width: 100%; height: 44px; min-height: 0; margin: 0; padding: 0; border-radius: 10px; background: none; touch-action: pan-y; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--paint); }
+input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; background: var(--paint); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -8px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px #000a; }
+input[type=range]::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px #000a; }
 input.temp { --paint: linear-gradient(90deg, #ff9d45, #ffd3a1 30%, #fff6ee 52%, #cfe1ff 75%, #93bbff); }
-input.temp::-webkit-slider-thumb { background: radial-gradient(circle, #0000 13px, #fff 14px 18px, #0000 19px); filter: drop-shadow(0 1px 3px #000a); }
-input.temp::-moz-range-thumb { background: radial-gradient(circle, #0000 13px, #fff 14px 18px, #0000 19px); filter: drop-shadow(0 1px 3px #000a); }
-input.zero { --paint: var(--raised); }
-input.temp.custom { opacity: .55; }
+input.temp.custom { opacity: .5; }
+details .slider { margin-top: 12px; }
 
 .meter { display: grid; gap: 8px; margin-top: -4px; color: var(--soft); font-size: 14px; }
 .meter::after { content: ""; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--soft) var(--used), var(--raised) var(--used)); }
@@ -63,9 +63,6 @@ summary { display: flex; justify-content: space-between; align-items: center; mi
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; width: 8px; height: 8px; margin-right: 5px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; }
 details[open] summary::after { transform: rotate(225deg); }
-.channel-row { grid-template-columns: 56px 1fr 46px; align-items: center; gap: 10px; margin-top: 8px; }
-.channel-row input { grid-area: 1 / 2; --track: 36px; border-radius: 12px; }
-.channel-row output { grid-column: 3; text-align: right; }
 
 #presets { display: flex; flex-wrap: wrap; gap: 10px; }
 .preset { display: flex; border-radius: 14px; background: var(--card); }
