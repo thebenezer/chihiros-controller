@@ -52,6 +52,7 @@ input[type=range]::-moz-range-thumb { width: var(--thumb); height: var(--track);
 input.temp { --paint: linear-gradient(90deg, #ff9d45, #ffd3a1 30%, #fff6ee 52%, #cfe1ff 75%, #93bbff); }
 input.temp::-webkit-slider-thumb { background: radial-gradient(circle, #0000 13px, #fff 14px 18px, #0000 19px); filter: drop-shadow(0 1px 3px #000a); }
 input.temp::-moz-range-thumb { background: radial-gradient(circle, #0000 13px, #fff 14px 18px, #0000 19px); filter: drop-shadow(0 1px 3px #000a); }
+input.zero { --paint: var(--raised); }
 input.temp.custom { opacity: .55; }
 
 .meter { display: grid; gap: 8px; margin-top: -4px; color: var(--soft); font-size: 14px; }

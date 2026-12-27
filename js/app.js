@@ -1,6 +1,7 @@
 import { MAX_PERIODS, scheduleProblem } from './protocol.js';
 import { Lamp } from './lamp.js';
-import { mix, scaleTo, intensityOf } from './color.js';
+import { MAX_LEVEL } from './power.js';
+import { mix } from './color.js';
 import { el, mixer } from './mixer.js';
 import { BluetoothPort, SimulatedPort, isWrgb2Pro, pickLight } from './ports.js';
 
@@ -110,7 +111,7 @@ $('save-preset').onsubmit = event => {
 // ---------- schedule ----------
 function drawDay(svg, p) {
   const end = p.end || 1440;
-  const top = 60 - Math.max(...p.levels) * .54;
+  const top = 60 - Math.max(...p.levels) / MAX_LEVEL * 54;
   const valid = p.start !== null && p.end !== null && end > p.start && p.ramp * 2 <= end - p.start;
   const points = valid ? `${p.start},60 ${p.start + p.ramp},${top} ${end - p.ramp},${top} ${end},60` : '';
   svg.innerHTML = '<path d="M360 0V60M720 0V60M1080 0V60" stroke="#25292c" vector-effect="non-scaling-stroke"/><polygon/>';
@@ -140,10 +141,9 @@ function periodCard(p, i) {
     button.onclick = () => { p.days[d] = !p.days[d]; button.setAttribute('aria-pressed', p.days[d]); changed(); };
     return button;
   }));
-  // Stored schedules above 100% are untested on the lamp, so periods stop there.
-  const levels = mixer(p, changed, 100);
+  const levels = mixer(p, changed);
   const copy = el('button', { textContent: 'Use current light', onclick: () => {
-    Object.assign(p, { levels: scaleTo(state.levels, Math.min(100, intensityOf(state.levels))), temp: state.temp });
+    Object.assign(p, { levels: [...state.levels], temp: state.temp });
     levels.refresh();
     changed();
   } });

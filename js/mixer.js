@@ -18,6 +18,7 @@ function slider({ name, kind, min = 0, max = 100, step = 1, text, onInput }) {
   const show = (value, words = text(value)) => {
     input.value = value;
     input.style.setProperty('--at', (value - min) / (max - min));
+    input.classList.toggle('zero', value === 0);
     input.setAttribute('aria-valuetext', words);
     out.textContent = words;
   };
@@ -27,7 +28,7 @@ function slider({ name, kind, min = 0, max = 100, step = 1, text, onInput }) {
 
 // Temperature, intensity and per-channel sliders that edit target.levels and target.temp
 // (temp is null once the channels were set some other way). Sliders stop at the power limit.
-export function mixer(target, onChange, max = MAX_LEVEL) {
+export function mixer(target, onChange) {
   const percent = v => `${v}%`;
   let colour = [...target.levels]; // unrounded, so repeated intensity changes don't shift the colour
   let wanted = intensityOf(target.levels); // what was asked for, which some colours can't reach
@@ -40,10 +41,10 @@ export function mixer(target, onChange, max = MAX_LEVEL) {
       apply(wanted || 50);
     },
   });
-  const intensity = slider({ name: 'Intensity', kind: 'intensity', max, text: percent, onInput: apply });
+  const intensity = slider({ name: 'Intensity', kind: 'intensity', max: MAX_LEVEL, text: percent, onInput: apply });
   const channels = CHANNELS.map((name, c) => {
     const s = slider({
-      name, kind: 'channel', max, text: percent,
+      name, kind: 'channel', max: MAX_LEVEL, text: percent,
       onInput(value) {
         target.levels[c] = highest(value, x => target.levels.with(c, x));
         target.temp = null;

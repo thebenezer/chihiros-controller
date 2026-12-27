@@ -1,7 +1,7 @@
 // Message encoding for Chihiros WRGB II Pro lights.
 // Unofficial protocol, documented by https://github.com/TheMicDiet/chihiros-led-control (MIT).
 
-import { MAX_LEVEL } from './power.js';
+import { MAX_LEVEL, withinPower } from './power.js';
 
 export const CHANNELS = ['Red', 'Green', 'Blue', 'White']; // index = channel id on the wire
 export const MAX_PERIODS = 7;
@@ -33,13 +33,13 @@ export const setClock = (id, t) => frame(0x5a, 9, id, [
 ]);
 
 export function setLevel(id, channel, level) {
-  checkLevel(level, MAX_LEVEL);
+  checkLevel(level);
   return frame(0x5a, 7, id, [channel, level]);
 }
 
 // period: {start, end, ramp, days, levels}; start/end/ramp in minutes, days = 7 booleans from Monday
 export function addPeriod(id, p) {
-  p.levels.forEach(level => checkLevel(level, 100));
+  p.levels.forEach(checkLevel);
   const end = p.end % 1440 === 0 ? 1439 : p.end;
   return frame(0xa5, 25, id, [
     Math.floor(p.start / 60), p.start % 60, Math.floor(end / 60), end % 60,
@@ -49,8 +49,8 @@ export function addPeriod(id, p) {
 
 export const dayMask = days => days.reduce((mask, on, i) => mask | (on ? 64 >> i : 0), 0);
 
-function checkLevel(level, max) {
-  if (!Number.isInteger(level) || level < 0 || level > max) throw new RangeError(`Bad level: ${level}`);
+function checkLevel(level) {
+  if (!Number.isInteger(level) || level < 0 || level > MAX_LEVEL) throw new RangeError(`Bad level: ${level}`);
 }
 
 // Returns a message for the user, or null when the schedule can be sent.
@@ -64,6 +64,7 @@ export function scheduleProblem(periods) {
     const end = p.end || 1440; // midnight means the end of the day
     if (end <= p.start) return `${name}the off time must be later than the on time, on the same day.`;
     if (p.ramp * 2 > end - p.start) return `${name}sunrise and sunset don't fit between those times.`;
+    if (!withinPower(p.levels)) return `${name}those levels are above the lamp's power limit.`;
     if (!p.days.some(Boolean)) return `${name}pick at least one day.`;
     if (p.days.some((on, d) => on && used[d])) return `${name}each day can only be in one period.`;
     p.days.forEach((on, d) => { used[d] ||= on; });

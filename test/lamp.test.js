@@ -27,7 +27,7 @@ test('messages match the reference library byte for byte', () => {
 
 test('out-of-range levels are refused', () => {
   for (const bad of [-1, 141, 1.5, NaN]) assert.throws(() => P.setLevel([0, 1], 0, bad), RangeError);
-  assert.throws(() => P.addPeriod([0, 1], period({ levels: [101, 0, 0, 0] })), RangeError);
+  assert.throws(() => P.addPeriod([0, 1], period({ levels: [141, 0, 0, 0] })), RangeError);
 });
 
 test('schedule validation', () => {
@@ -38,6 +38,7 @@ test('schedule validation', () => {
   assert.match(P.scheduleProblem([period({ end: 500 })]), /later/);
   assert.match(P.scheduleProblem([period({ end: 570 })]), /fit/);
   assert.match(P.scheduleProblem([period({ start: null })]), /both/);
+  assert.match(P.scheduleProblem([period({ levels: [140, 140, 140, 140] })]), /power limit/);
   assert.match(P.scheduleProblem([period({ days: none })]), /one day/);
   assert.match(P.scheduleProblem([period(), period()]), /only be in one/);
 });

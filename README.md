@@ -6,7 +6,7 @@ A small web app that controls a Chihiros WRGB II Pro aquarium light over Bluetoo
 - On/off and presets
 - A daily schedule with sunrise and sunset, stored in the lamp itself
 
-**Status:** working on a real lamp. Colour temperatures are approximate because the lamp's LEDs aren't calibrated.
+**Status:** working on a real lamp, including manual levels above 100%. Schedules above 100% are not yet confirmed. Colour temperatures are approximate because the lamp's LEDs aren't calibrated.
 
 ## Run it
 
